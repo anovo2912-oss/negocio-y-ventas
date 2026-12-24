@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#edf2f9" />
-<meta name="app-version" content="2026.12.23-11" />
+<meta name="app-version" content="2026.12.24-1" />
 <link rel="icon" href="data:," />
 <title>Negocio y Ventas Online</title>
 <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Negocio%20y%20Ventas%20Online%22,%22short_name%22:%22Negocio%20Online%22,%22display%22:%22standalone%22,%22start_url%22:%22.%22}" />
@@ -1326,7 +1326,7 @@ button.photo-side:focus-visible{outline:3px solid var(--accent);outline-offset:2
       <div class="card">
         <h2>Seguridad de la aplicación</h2>
         <div id="securityInfo"></div>
-        <div class="kv"><span>Versión actual</span><strong id="appVersionLabel">2026.12.23-11 · APK v41</strong></div>
+        <div class="kv"><span>Versión actual</span><strong id="appVersionLabel">2026.12.24-1 · APK v42</strong></div>
         <p class="hint">Cuando haya una versión nueva, la app te avisará aquí mismo con un botón «Actualizar»: se descarga e instala encima de esta, sin que nadie tenga que mandarte ningún enlace y sin perder tus datos.</p>
         <div class="row-actions"><button type="button" id="btnCheckUpdate">Buscar actualización</button></div>
         <p class="hint" id="versionStatus" role="status"></p>
@@ -4688,8 +4688,8 @@ document.getElementById("pfType").addEventListener("change", syncProposeButtons)
    la web le pide por el puente AndroidNotify.setPollIntervalSeconds(60)
    que revise cada minuto (servicio en primer plano, con su notificación
    permanente); en APK viejos sin ese método no pasa nada y sigue como antes. */
-var APP_VERSION = "2026.12.23-11";
-var APK_VERSION = 41;
+var APP_VERSION = "2026.12.24-1";
+var APK_VERSION = 42;
 var notifBaselineDone = false;
 var notifKnownIds = {};
 var bridgePollKey = "";
@@ -5075,15 +5075,14 @@ setInterval(function(){
    la lista de direcciones queda preparada aquí. Primero va siempre la
    fija de Cloudflare y después la alterna; si la primera falla, tanto
    al comprobar la versión como al descargar, se prueba la alterna.
-   Cuando el segundo servidor esté montado se rellena su dirección
-   base en UPDATE_ALT_BASE_URL, sin barra final (p. ej.
-   "https://ejemplo.netlify.app"), y la app lo usa sola. Mientras esté
-   vacío, todo sigue como antes, solo con la dirección fija. La
-   alterna también puede venir en el version.json, en el campo
+   Desde el 2026-12-24 el segundo servidor está montado en GitHub
+   Pages y su dirección base va en UPDATE_ALT_BASE_URL, sin barra
+   final; la app lo usa sola como respaldo. La alterna también
+   puede venir en el version.json, en el campo
    apkUrlAlt o en la lista apkUrls. */
 var UPDATE_VERSION_URL = "https://negocio-y-ventas.anovo2912.workers.dev/version.json";
 var UPDATE_APK_URL = "https://negocio-y-ventas.anovo2912.workers.dev/negocio-online.apk";
-var UPDATE_ALT_BASE_URL = "";
+var UPDATE_ALT_BASE_URL = "https://anovo2912-oss.github.io/negocio-y-ventas";
 var UPDATE_VERSION_URL_ALT = UPDATE_ALT_BASE_URL ? UPDATE_ALT_BASE_URL + "/version.json" : "";
 var UPDATE_APK_URL_ALT = UPDATE_ALT_BASE_URL ? UPDATE_ALT_BASE_URL + "/negocio-online.apk" : "";
 var UPDATE_SOURCES = [{versionUrl: UPDATE_VERSION_URL, apkUrl: UPDATE_APK_URL}];
