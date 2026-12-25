@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#edf2f9" />
-<meta name="app-version" content="2026.12.24-1" />
+<meta name="app-version" content="2026.12.25-1" />
+<script>
+/* Destino desde la notificación, disponible desde el primer instante:
+   si el APK llama a openPendingFromNotification() antes de que cargue
+   el resto de la app (app cerrada), el destino queda anotado aquí y en
+   este teléfono; el código principal lo recoge al abrir y, tras entrar
+   con PIN o contraseña, abre directo en Pendientes. */
+window.__nvPendingDest = window.__nvPendingDest || null;
+if (!window.openPendingFromNotification) {
+  window.openPendingFromNotification = function(){
+    window.__nvPendingDest = "pending";
+    try { localStorage.setItem("negocio-y-ventas-online-v1-destino-pendiente", JSON.stringify({dest:"pending", at:Date.now()})); } catch(e){}
+    return true;
+  };
+}
+</script>
 <link rel="icon" href="data:," />
 <title>Negocio y Ventas Online</title>
 <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Negocio%20y%20Ventas%20Online%22,%22short_name%22:%22Negocio%20Online%22,%22display%22:%22standalone%22,%22start_url%22:%22.%22}" />
@@ -950,6 +965,21 @@ button.photo-side:focus-visible{outline:3px solid var(--accent);outline-offset:2
 #userDetailCard h2,#directCard h2{margin-top:0}
 .detail-actions{margin-top:12px;padding-top:12px}
 .detail-actions button{min-height:44px;font-size:.85rem}
+
+/* ===== Abrir directo en Pendientes desde la notificación (2026-12-24) =====
+   La primera propuesta por revisar se resalta unos segundos para que se
+   vea de inmediato cuál llegó, y queda bajo el encabezado fijo. */
+#pendingList .prop{scroll-margin-top:84px}
+#pendingList .prop.destacada{outline:3px solid var(--accent);outline-offset:2px;animation:prop-destacada 1.1s ease-in-out 3}
+@keyframes prop-destacada{0%,100%{outline-color:var(--accent)}50%{outline-color:rgba(10,92,230,.25)}}
+@media (prefers-reduced-motion: reduce){#pendingList .prop.destacada{animation:none}}
+
+/* ===== Filtro por moneda en el detalle y opción CUP de Anisley (2026-12-25) ===== */
+.detail-filter{align-items:center;margin:8px 0 4px}
+.detail-filter label{margin:0;white-space:nowrap}
+.detail-filter select{flex:1 1 200px;width:auto}
+.cup-choice{background:var(--info-soft);border:1px solid var(--line);border-radius:12px;padding:12px}
+.cup-choice .hint{margin:.45rem 0 0}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b5136">
@@ -1119,6 +1149,7 @@ button.photo-side:focus-visible{outline:3px solid var(--accent);outline-offset:2
             <div class="field"><label for="dfAmount">Cantidad</label><input id="dfAmount" type="number" step="any" required placeholder="0.00" inputmode="decimal" autocomplete="off" /><div class="chips" data-amount-for="dfAmount" aria-label="Cantidades frecuentes"></div></div>
             <div class="field"><label for="dfNote">Nota (opcional)</label><input id="dfNote" placeholder="Ej.: Pago de la semana" /></div>
           </div>
+          <div class="field cup-choice hidden" id="dfCupField"><label for="dfCupChoice">¿Este abono en Zelle genera CUP?</label><select id="dfCupChoice"><option value="si">Sí, generar CUP (×10, como siempre)</option><option value="no">No, solo sumar el Zelle (el CUP queda igual)</option></select><p class="hint">Esta opción es solo para Anisley: la ves tú cuando le abonas en Zelle, y ella cuando propone su abono.</p></div>
           <div class="field"><label for="dfPhoto">📷 Foto de este dato (opcional)</label><input id="dfPhoto" type="file" accept="image/*" /><p class="hint">La foto queda guardada con este movimiento, con el cuño ✔ de aprobado. Como la subes tú, puedes aplicarle además tu cuño <strong>ENVIADO</strong> encima de la foto: ese cuño solo lo ves tú, los usuarios no lo ven.</p><div id="dfPhotoPreview"></div></div>
           <div class="preview hidden" id="dfPreview"></div>
           <button class="primary" type="submit">Aplicar movimiento</button>
@@ -1178,6 +1209,7 @@ button.photo-side:focus-visible{outline:3px solid var(--accent);outline-offset:2
             <div class="field hidden" id="pfExtEmailField"><label for="pfExtEmail">Correo electrónico de quien recibe</label><input id="pfExtEmail" type="email" inputmode="email" placeholder="Ej.: maria@correo.com" autocomplete="off" /><p class="hint">Para las cuentas que van por correo electrónico. Si pones el correo, el teléfono puede quedar vacío.</p></div>
             <div class="field"><label for="pfNote">Nota (opcional)</label><input id="pfNote" placeholder="Ej.: Venta del martes" /></div>
           </div>
+          <div class="field cup-choice hidden" id="pfCupField"><label for="pfCupChoice">¿Este abono en Zelle genera CUP?</label><select id="pfCupChoice"><option value="si">Sí, generar CUP (×10, como siempre)</option><option value="no">No, solo sumar el Zelle (el CUP queda igual)</option></select><p class="hint">Esta opción es solo para ti, Anisley. Tu elección viaja con la propuesta y se respeta cuando el dueño la apruebe.</p></div>
           <div class="field"><label for="pfPhoto" id="pfPhotoLabel">📷 Foto de este dato (opcional)</label><input id="pfPhoto" type="file" accept="image/*" /><p class="hint" id="pfPhotoHint">Adjunta la foto del comprobante. Sobre la foto aparecerá el cuño: ✔ verde si el dueño lo aprueba, ❌ rojo si lo rechaza.</p><div id="pfPhotoPreview"></div></div>
           <div class="preview hidden" id="pfPreview"></div>
           <button class="primary" type="submit" id="pfSubmit">Enviar propuesta (queda pendiente)</button>
@@ -1326,7 +1358,7 @@ button.photo-side:focus-visible{outline:3px solid var(--accent);outline-offset:2
       <div class="card">
         <h2>Seguridad de la aplicación</h2>
         <div id="securityInfo"></div>
-        <div class="kv"><span>Versión actual</span><strong id="appVersionLabel">2026.12.24-1 · APK v42</strong></div>
+        <div class="kv"><span>Versión actual</span><strong id="appVersionLabel">2026.12.25-1 · APK v44</strong></div>
         <p class="hint">Cuando haya una versión nueva, la app te avisará aquí mismo con un botón «Actualizar»: se descarga e instala encima de esta, sin que nadie tenga que mandarte ningún enlace y sin perder tus datos.</p>
         <div class="row-actions"><button type="button" id="btnCheckUpdate">Buscar actualización</button></div>
         <p class="hint" id="versionStatus" role="status"></p>
@@ -1534,6 +1566,8 @@ var activeTab = "board";
 var userSearchQuery = "";
 var historyQuery = "";
 var historyCurrencyFilter = "";
+var detailCurrencyFilter = ""; /* filtro por moneda en movimientos del detalle (solo dueño) */
+var detailFilterUserId = null; /* al cambiar de usuario, el filtro vuelve a «todas» */
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,9); }
 function nowISO(){ return new Date().toISOString(); }
@@ -2315,6 +2349,43 @@ var OWNER_CHANGE_MARK = " · Cambio hecho por el dueño";
    generaría al usuario un aviso duplicado, porque la externa ya avisa
    como propuesta aprobada). cleanNote la quita de la nota visible. */
 var OWNER_PHOTO_MARK = " · Foto subida por el dueño";
+/* ===== Opción CUP solo para Anisley (pedida el 2026-12-25) =====
+   Cuando se le agrega valor en Zelle a Anisley (abono, suma o saldo en
+   otra moneda), se puede decidir si genera el CUP ×10 o no. La opción
+   solo la ven Adrián (al abonarle directamente) y la propia Anisley
+   (al proponer su abono); ningún otro usuario la ve ni puede usarla.
+   La decisión viaja en la nota de la propuesta/movimiento, que ya se
+   sincroniza con Supabase (sin SQL nuevo), queda visible en el
+   historial de Anisley y del dueño, y se respeta al aprobar. Por
+   defecto es «sí», como siempre. */
+var CUP_YES_MARK = " · CUP: sí genera (×10)";
+var CUP_NO_MARK = " · CUP: no genera";
+function isAnisleyAccount(acc){
+  if (!acc) return false;
+  var text = (String(acc.name || "") + " " + String(acc.username || ""))
+    .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /anisle[yi]/.test(text);
+}
+function cupChoiceApplies(accountId, type, currency){
+  return currency === "Zelle" && (type === "abono" || type === "suma" || type === "nuevo")
+    && isAnisleyAccount(getAccount(accountId));
+}
+function noteCupChoice(note){
+  var n = String(note || "");
+  if (n.indexOf("CUP: no genera") >= 0) return false;
+  if (n.indexOf("CUP: sí genera") >= 0 || n.indexOf("CUP: si genera") >= 0) return true;
+  return null;
+}
+function stripCupChoice(note){
+  return String(note || "").split(CUP_YES_MARK).join("").split(CUP_NO_MARK).join("")
+    .split("CUP: sí genera (×10)").join("").split("CUP: no genera").join("")
+    .replace(/\s*·\s*·\s*/g," · ").replace(/^\s*·\s*/,"").replace(/\s*·\s*$/,"").trim();
+}
+function withCupChoice(note, generates){
+  var clean = stripCupChoice(note);
+  var mark = generates ? "CUP: sí genera (×10)" : "CUP: no genera";
+  return clean ? clean + " · " + mark : mark;
+}
 function noteHasSent(note){ return !!note && String(note).indexOf(SENT_TEXT) >= 0; }
 function noteHasOwnerPhoto(note){ return !!note && String(note).indexOf(OWNER_PHOTO_MARK) >= 0; }
 function cleanNote(note){
@@ -2375,15 +2446,16 @@ function zelleBonus(accountId, currency, delta, byOwner){
   addMovement(accountId, "automatico", "CUP", bonus, after, "Autom\u00e1tico: se agregaron " + fmt(delta,"Zelle") + " en Zelle \u00d7 10" + (byOwner ? OWNER_CHANGE_MARK : ""));
   return bonus;
 }
-function zellePreview(accountId, currency, type, amount){
+function zellePreview(accountId, currency, type, amount, cupChoice){
   if (currency !== "Zelle" || !isFinite(amount)) return null;
+  if (cupChoice === false && cupChoiceApplies(accountId, type, currency)) return null; /* Anisley eligió sin CUP */
   var prev = accountId ? balanceAmount(accountId, "Zelle") : 0;
   if (type==="ajuste" || type==="cargo" || type==="externa") return null; /* fijar/cargo/externa no generan CUP */
   var delta = amount;
   return delta > 0 ? delta * 10 : null;
 }
 /* Aplica un cambio YA aprobado (o directo del dueño). Devuelve el saldo nuevo. */
-function applyChange(accountId, type, currency, amount, note, photo, byOwner){
+function applyChange(accountId, type, currency, amount, note, photo, byOwner, cupChoice){
   var prev = balanceAmount(accountId, currency);
   var next;
   if (type === "cargo") next = prev - amount;
@@ -2392,8 +2464,9 @@ function applyChange(accountId, type, currency, amount, note, photo, byOwner){
   setBalance(accountId, currency, next);
   var label = {abono:"Abono", cargo:"Cargo", suma:"Suma de saldo", ajuste:"Saldo fijado", nuevo:"Saldo inicial en moneda"}[type] || type;
   addMovement(accountId, type, currency, type==="cargo" ? -amount : amount, next, (note ? note + " \u00b7 " : "") + label + (byOwner ? OWNER_CHANGE_MARK : ""), photo);
-  var bonus = (type==="abono" || type==="suma" || type==="nuevo") ? zelleBonus(accountId, currency, next - prev, byOwner) : null;
-  return {prev:prev, next:next, bonus:bonus};
+  var cupSkipped = cupChoice === false && cupChoiceApplies(accountId, type, currency) && (next - prev) > 0;
+  var bonus = ((type==="abono" || type==="suma" || type==="nuevo") && !cupSkipped) ? zelleBonus(accountId, currency, next - prev, byOwner) : null;
+  return {prev:prev, next:next, bonus:bonus, cupSkipped:cupSkipped};
 }
 function statusOf(amount){
   if (amount > 0) return '<span class="status favor">A favor</span>';
@@ -2549,6 +2622,149 @@ function showTab(tab, instant){
    Volver de segundo plano no es abrir la app. */
 function expectExternalReturn(){ /* volver de Chase/foto/compartir conserva el punto, igual que volver de WhatsApp */ }
 
+/* ===== Abrir directo en Pendientes al tocar la notificación =====
+   Pedido del dueño (2026-12-24): «cuando me llegó la notificación de
+   propuesta yo toque la notificación y vaya directo dentro de la
+   aplicación a la propuesta». Contrato con el APK: al tocar la
+   notificación, el APK trae la app al frente y llama a
+   window.openPendingFromNotification(). La web responde en los tres
+   casos posibles:
+   - App ya abierta con la sesión dentro: va a Pendientes al momento,
+     descarga lo último y resalta la primera propuesta por revisar.
+   - App cerrada o pidiendo PIN/contraseña: el destino queda anotado
+     (en memoria y en este teléfono) y al entrar se abre Pendientes en
+     vez del Tablero. Es la única excepción a «al entrar, Tablero».
+   - App recién abierta sin llamada del APK: al abrir (y al volver a
+     primer plano) se revisa si hay un destino pendiente anotado, en
+     la dirección (?destino=pending o #pending) o en el puente, si el
+     APK ofrece AndroidNotify.consumePendingDestination() devolviendo
+     "pending" una sola vez (al leerlo queda consumido).
+   El destino anotado caduca a las 24 horas y se borra al aplicarse,
+   así abrir la app normalmente nunca salta a Pendientes por sorpresa. */
+var PENDING_DEST_KEY = LS_KEY + "-destino-pendiente";
+var pendingDest = null; /* "pending" cuando hay un destino esperando entrar */
+function normalizeDest(v){
+  v = String((v && (v.dest || v.tab || v.goto)) || v || "").trim().toLowerCase();
+  return (v === "pending" || v === "pendientes") ? "pending" : null;
+}
+function rememberPendingDest(){
+  pendingDest = "pending";
+  window.__nvPendingDest = "pending";
+  try { localStorage.setItem(PENDING_DEST_KEY, JSON.stringify({dest:"pending", at:Date.now()})); } catch(e){}
+}
+function stripPendingDestFromUrl(){
+  try {
+    var params = new URLSearchParams(location.search);
+    var changed = false;
+    ["destino","goto","tab","dest"].forEach(function(k){
+      if (normalizeDest(params.get(k))) { params.delete(k); changed = true; }
+    });
+    var hash = String(location.hash || "");
+    if (normalizeDest(hash.replace(/^#/, ""))) { hash = ""; changed = true; }
+    if (changed && history && history.replaceState) {
+      var query = params.toString();
+      history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + hash);
+    }
+  } catch(e){}
+}
+function clearPendingDest(){
+  pendingDest = null;
+  window.__nvPendingDest = null;
+  try { localStorage.removeItem(PENDING_DEST_KEY); } catch(e){}
+  stripPendingDestFromUrl();
+}
+function destFromUrl(){
+  try {
+    var q = new URLSearchParams(location.search);
+    return normalizeDest(q.get("destino") || q.get("goto") || q.get("tab") || q.get("dest"))
+      || normalizeDest(String(location.hash || "").replace(/^#/, ""));
+  } catch(e){ return null; }
+}
+function destFromStored(){
+  try {
+    var raw = localStorage.getItem(PENDING_DEST_KEY);
+    if (!raw) return null;
+    if (normalizeDest(raw)) return "pending";
+    var parsed = JSON.parse(raw);
+    if (normalizeDest(parsed) !== "pending") return null;
+    if (Date.now() - (Number(parsed.at) || 0) > 24*60*60*1000) {
+      try { localStorage.removeItem(PENDING_DEST_KEY); } catch(e2){}
+      return null;
+    }
+    return "pending";
+  } catch(e){ return null; }
+}
+function destFromBridge(){
+  try {
+    if (window.AndroidNotify && typeof AndroidNotify.consumePendingDestination === "function") {
+      return normalizeDest(AndroidNotify.consumePendingDestination());
+    }
+  } catch(e){}
+  return null;
+}
+/* ¿Hay un destino pendiente esperando? Sin consumir el del puente:
+   ese solo se consume cuando de verdad se va a aplicar o a anotar. */
+function queuedPendingDest(){
+  return pendingDest || normalizeDest(window.__nvPendingDest) || destFromUrl() || destFromStored();
+}
+function highlightPendingProposal(){
+  if (!session || activeTab !== "pending") return;
+  setTimeout(function(){
+    if (!session || activeTab !== "pending") return;
+    var first = document.querySelector("#pendingList .prop");
+    if (!first) return;
+    first.classList.add("destacada");
+    try { first.scrollIntoView({behavior:"smooth", block:"start"}); } catch(e){ first.scrollIntoView(); }
+    setTimeout(function(){ first.classList.remove("destacada"); }, 3600);
+  }, 80);
+}
+function goPendingNow(){
+  clearPendingDest();
+  try { lastActivity = Date.now(); } catch(e){}
+  var panel = document.getElementById("notifPanel");
+  if (panel) panel.classList.add("hidden");
+  boardScreen = null;
+  proposeScreen = null; /* usuario normal: su lista de propuestas, no una acción a medias */
+  render();
+  showTab("pending", true);
+  highlightPendingProposal();
+  /* Descargar lo último para que la propuesta que avisó ya se vea,
+     sin revertir nada local: syncPull sube antes si hace falta. */
+  if (supaConfigured()) {
+    syncPull().then(function(ok){
+      if (!ok || !session || activeTab !== "pending") return;
+      render(true);
+      highlightPendingProposal();
+    }).catch(function(){});
+  }
+  return true;
+}
+function openPendingFromNotification(){
+  if (session && me()) return goPendingNow();
+  /* Todavía sin entrar (app cerrada o pantalla de PIN/contraseña):
+     se anota y enterSession() abre Pendientes nada más entrar. */
+  rememberPendingDest();
+  return true;
+}
+window.openPendingFromNotification = openPendingFromNotification;
+/* Revisar al abrir y al volver a primer plano si el APK dejó un
+   destino pendiente. Sin destino explícito no se toca nada: volver de
+   WhatsApp sigue conservando pestaña, formulario y foco como siempre. */
+function checkPendingDestination(){
+  var dest = queuedPendingDest();
+  if (!dest) dest = destFromBridge();
+  if (dest !== "pending") return false;
+  if (session && me()) return goPendingNow();
+  rememberPendingDest();
+  stripPendingDestFromUrl();
+  return true;
+}
+window.checkPendingDestination = checkPendingDestination;
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "visible") checkPendingDestination();
+});
+window.addEventListener("pageshow", function(){ checkPendingDestination(); });
+
 /* ===== Conservación de formularios =====
    render() redibuja listas y selectores; antes de hacerlo se guarda el
    estado de todos los campos y después se restaura, así una sincronización
@@ -2559,12 +2775,12 @@ function expectExternalReturn(){ /* volver de Chase/foto/compartir conserva el p
    al entrar de nuevo con la misma cuenta el formulario vuelve como estaba
    (la entrada sigue siendo en el Tablero, como se pidió). */
 var FORM_FIELD_IDS = ["osName","osUser","liUser","rgName","rgUser","userSearch",
-  "dfType","dfCurrency","dfAmount","dfNote",
-  "pfUser","pfType","pfCurrency","pfAmount","pfExtName","pfExtPhone","pfExtEmail","pfNote",
+  "dfType","dfCurrency","dfAmount","dfNote","dfCupChoice",
+  "pfUser","pfType","pfCurrency","pfAmount","pfExtName","pfExtPhone","pfExtEmail","pfNote","pfCupChoice",
   "tfFrom","tfTo","tfCurrency","tfAmount","tfNote",
   "nuName","nuUser","nuCurrency","nuAmount","historySearch","historyCurrency","statsCurrency","sbUrl","sbKey"];
-var DRAFT_FIELD_IDS = ["dfType","dfCurrency","dfAmount","dfNote",
-  "pfType","pfCurrency","pfAmount","pfExtName","pfExtPhone","pfExtEmail","pfNote",
+var DRAFT_FIELD_IDS = ["dfType","dfCurrency","dfAmount","dfNote","dfCupChoice",
+  "pfType","pfCurrency","pfAmount","pfExtName","pfExtPhone","pfExtEmail","pfNote","pfCupChoice",
   "tfFrom","tfTo","tfCurrency","tfAmount","tfNote",
   "nuName","nuUser","nuCurrency","nuAmount"];
 var DRAFT_TEXT_IDS = ["pfAmount","pfExtName","pfExtPhone","pfExtEmail","pfNote",
@@ -3031,13 +3247,45 @@ function renderDetail(){
      prepara igual para que el movimiento directo tenga su usuario. */
   card.classList.toggle("hidden", boardScreen !== "detail");
   document.getElementById("detailTitle").textContent = "Detalle de " + u.name + " (@" + u.username + ")";
-  var movs = state.movements.filter(function(m){ return m.accountId===u.id; }).slice(0,8);
+  /* Filtro por moneda en los movimientos del detalle (2026-12-25): sin
+     filtro se ven los últimos 8, como siempre; al elegir una moneda se
+     ven todos los movimientos de esa moneda (hasta 100), con su conteo. */
+  if (detailFilterUserId !== u.id) { detailFilterUserId = u.id; detailCurrencyFilter = ""; }
+  var allMovs = state.movements.filter(function(m){ return m.accountId===u.id; });
+  var movCounts = {};
+  allMovs.forEach(function(m){ movCounts[m.currency] = (movCounts[m.currency] || 0) + 1; });
+  var movCurrencies = Object.keys(movCounts).sort(function(a,b){
+    var order = ["Zelle","CUP","USD"], ia = order.indexOf(a), ib = order.indexOf(b);
+    if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    return CURRENCIES.indexOf(a) - CURRENCIES.indexOf(b);
+  });
+  if (detailCurrencyFilter && movCurrencies.indexOf(detailCurrencyFilter) < 0) movCurrencies.push(detailCurrencyFilter);
+  var filteredMovs = detailCurrencyFilter
+    ? allMovs.filter(function(m){ return m.currency === detailCurrencyFilter; })
+    : allMovs.slice(0,8);
+  var movs = filteredMovs.slice(0,100);
+  var filterHTML = '<div class="search-row detail-filter"><label for="detailCurrency">Filtrar por moneda</label>'
+    + '<select id="detailCurrency" aria-label="Filtrar movimientos por moneda">'
+    + '<option value=""'+(detailCurrencyFilter ? "" : " selected")+'>Todas las monedas (últimos 8)</option>'
+    + movCurrencies.map(function(c){
+        return '<option value="'+esc(c)+'"'+(detailCurrencyFilter === c ? " selected" : "")+'>'+esc(c)+' · '+(movCounts[c] || 0)+((movCounts[c] || 0) === 1 ? " movimiento" : " movimientos")+'</option>';
+      }).join("")
+    + '</select></div>';
   document.getElementById("detailBody").innerHTML =
     '<h3>Resumen de lo que posee</h3>' + balancesHTML(u.id) +
-    '<h3 style="margin-top:16px">Últimos movimientos aprobados</h3>' +
+    '<h3 style="margin-top:16px">'+(detailCurrencyFilter ? "Movimientos en " + esc(detailCurrencyFilter) + " (" + filteredMovs.length + ")" : "Últimos movimientos aprobados")+'</h3>' +
+    filterHTML +
     (movs.length ? movs.map(function(m){
       return '<div class="kv"><span><span class="hist-cur">'+currencyIcon(m.currency,"xs")+'<strong>'+esc(m.currency)+'</strong></span> · '+esc(typeLabel(m.type))+(cleanNote(m.note)?' · <span class="meta">'+esc(cleanNote(m.note))+'</span>':"")+'<br><span class="meta">'+fmtDate(m.date)+'</span></span><span class="money '+(m.amount<0?"neg":"pos")+'">'+fmt(m.amount,m.currency)+'</span></div>';
-    }).join("") : '<p class="hint">Sin movimientos todavía.</p>');
+    }).join("") + (filteredMovs.length > movs.length ? '<p class="hint">Se muestran los 100 más recientes de ' + filteredMovs.length + ' en ' + esc(detailCurrencyFilter) + '. En el Historial puedes buscar el resto.</p>' : "")
+      : '<p class="hint">'+(detailCurrencyFilter ? "Sin movimientos en " + esc(detailCurrencyFilter) + " todavía." : "Sin movimientos todavía.")+'</p>');
+  var detailSel = document.getElementById("detailCurrency");
+  if (detailSel) detailSel.addEventListener("change", function(){
+    detailCurrencyFilter = detailSel.value;
+    renderDetail();
+    var again = document.getElementById("detailCurrency");
+    if (again) again.focus();
+  });
   fillCurrencySelect(document.getElementById("dfCurrency"), "USD");
   updateDirectPreview();
   document.getElementById("detailAccount").innerHTML =
@@ -3421,7 +3669,8 @@ function proposalHTML(p, ownerView){
   var target = getAccount(p.accountId);
   var cur = balanceAmount(p.accountId, p.currency);
   var after = p.type==="cargo" ? cur - p.amount : (p.type==="ajuste" ? p.amount : cur + p.amount);
-  var bonus = zellePreview(p.accountId, p.currency, p.type, p.amount);
+  var cupChoice = cupChoiceApplies(p.accountId, p.type, p.currency) ? noteCupChoice(p.note) : null;
+  var bonus = zellePreview(p.accountId, p.currency, p.type, p.amount, cupChoice);
   var meta = esc(typeLabel(p.type)) + (target ? ' · @'+esc(target.username) : "")
     + '<br>Propuesto: '+fmtDate(p.createdAt)+(p.decidedAt?' · Decidido: '+fmtDate(p.decidedAt):"");
   var html = '<div class="prop">' + propTop(target, "—", meta, p)
@@ -3433,7 +3682,7 @@ function proposalHTML(p, ownerView){
         ? '<div>Saldo actual en '+esc(p.currency)+': '+moneyStrong(cur,p.currency)+' → si se aprueba quedará: '+moneyStrong(after,p.currency)+'</div>'
         : '<div>Saldo actual en '+esc(p.currency)+': '+moneyStrong(cur,p.currency)+'</div>')
     + '</div>'
-    + (p.status==="pending" && bonus ? '<div class="preview">Al aprobarse se agrega valor en Zelle: se sumarán automáticamente <strong>'+fmt(bonus,"CUP")+'</strong> a CUP (×10 de lo agregado).</div>' : (p.status==="pending" && p.currency==="Zelle" ? '<div class="preview">' + (p.type==="ajuste" ? "Fijar el saldo en Zelle es una corrección: <strong>no genera CUP</strong>, aunque el saldo suba para limpiar un negativo. El CUP se queda igual." : "Se quita valor en Zelle: el CUP se queda igual, sin multiplicar ni restar nada en CUP.") + '</div>' : ""))
+    + (p.status==="pending" && cupChoice === false ? '<div class="preview">Anisley eligió que este abono en Zelle <strong>no genere CUP</strong>: al aprobarse solo se suma el Zelle y el CUP queda igual.</div>' : (p.status==="pending" && bonus ? '<div class="preview">Al aprobarse se agrega valor en Zelle: se sumarán automáticamente <strong>'+fmt(bonus,"CUP")+'</strong> a CUP (×10 de lo agregado)'+(cupChoice === true ? ", como eligió Anisley" : "")+'.</div>' : (p.status==="pending" && p.currency==="Zelle" ? '<div class="preview">' + (p.type==="ajuste" ? "Fijar el saldo en Zelle es una corrección: <strong>no genera CUP</strong>, aunque el saldo suba para limpiar un negativo. El CUP se queda igual." : "Se quita valor en Zelle: el CUP se queda igual, sin multiplicar ni restar nada en CUP.") + '</div>' : "")))
     + propActions(p, ownerView);
   return html + '</div>';
 }
@@ -3502,9 +3751,10 @@ function renderPending(){
             + " Toca el teléfono o el correo en la propuesta decidida o en el Historial para abrir Chase.");
           return;
         }
-        var r = applyChange(p.accountId, p.type, p.currency, p.amount, p.note, p.photo);
+        var r = applyChange(p.accountId, p.type, p.currency, p.amount, p.note, p.photo, false,
+          cupChoiceApplies(p.accountId, p.type, p.currency) ? noteCupChoice(p.note) : null);
         finishApprove();
-        toast("Aprobado y aplicado: " + fmt(p.amount,p.currency) + " en " + p.currency + ". Saldo: " + fmt(r.next,p.currency) + (r.bonus ? " · + " + fmt(r.bonus,"CUP") + " a CUP por agregar Zelle" : ""));
+        toast("Aprobado y aplicado: " + fmt(p.amount,p.currency) + " en " + p.currency + ". Saldo: " + fmt(r.next,p.currency) + (r.bonus ? " · + " + fmt(r.bonus,"CUP") + " a CUP por agregar Zelle" : (r.cupSkipped ? " · Sin CUP, como eligió Anisley" : "")));
       });
     });
     document.querySelectorAll("[data-reject]").forEach(function(b){
@@ -3776,14 +4026,16 @@ function renderSettings(){
 }
 
 /* ================= Vistas previas (Zelle ×10) ================= */
-function previewHTML(accountId, type, currency, amount){
+function previewHTML(accountId, type, currency, amount, cupChoice){
   if (!accountId || !isFinite(amount) || (!(amount>0) && !(type==="ajuste" && amount===0))) return "";
   var cur = balanceAmount(accountId, currency);
   var after = type==="cargo" ? cur-amount : (type==="ajuste" ? amount : cur+amount);
-  var bonus = zellePreview(accountId, currency, type, amount);
+  var bonus = zellePreview(accountId, currency, type, amount, cupChoice);
+  var cupSkipped = cupChoice === false && cupChoiceApplies(accountId, type, currency) && amount > 0;
   return "Saldo actual en " + currency + ": " + moneyStrong(cur,currency) + " → quedará: " + moneyStrong(after,currency) + " (solo en esta moneda, sin sumarse con otras)"
+    + (cupSkipped ? "<br><strong>Sin CUP:</strong> este abono en Zelle no genera CUP; solo se suma el Zelle y el CUP queda igual." : "")
     + (bonus ? "<br>Como se agrega valor en Zelle, se sumarán automáticamente <strong>" + fmt(bonus,"CUP") + "</strong> a CUP (×10 de lo agregado)." : "")
-    + (currency==="Zelle" && !bonus && amount>0 ? (type==="ajuste"
+    + (currency==="Zelle" && !bonus && !cupSkipped && amount>0 ? (type==="ajuste"
         ? "<br>Fijar el saldo en Zelle es una corrección: <strong>no genera CUP</strong>, aunque suba para limpiar un negativo. El CUP se queda igual."
         : "<br>Se quita valor en Zelle: el CUP <strong>se queda igual</strong>, no se multiplica ni se resta nada en CUP.") : "");
 }
@@ -3807,6 +4059,10 @@ function updateProposePreview(){
   if (photoHint) photoHint.innerHTML = photoRequired
     ? "<strong>En abonos de Zelle la foto del comprobante es obligatoria:</strong> adjúntala antes de enviar, o la propuesta no saldrá. Sobre la foto aparecerá el cuño: ✔ verde si el dueño lo aprueba, ❌ rojo si lo rechaza."
     : "Adjunta la foto del comprobante. Sobre la foto aparecerá el cuño: ✔ verde si el dueño lo aprueba, ❌ rojo si lo rechaza.";
+  /* Opción CUP: solo la ve Anisley, en su abono/suma de Zelle */
+  var pfCupApplies = cupChoiceApplies(session, type, cur);
+  document.getElementById("pfCupField").classList.toggle("hidden", !pfCupApplies);
+  var pfCupChoice = pfCupApplies ? document.getElementById("pfCupChoice").value === "si" : null;
   var html;
   if (isExt) {
     var name = document.getElementById("pfExtName").value.trim();
@@ -3823,7 +4079,7 @@ function updateProposePreview(){
           + (cur === "Zelle" ? "<br>En Zelle no se genera CUP: solo se descuenta lo enviado." : "")
         : "<br>Escribe la cantidad y la moneda: al aprobarla, esa cantidad se descuenta de tu saldo en esa moneda y el nombre y el teléfono o el correo quedan en tu historial.");
   } else {
-    html = previewHTML(session, type, cur, amount);
+    html = previewHTML(session, type, cur, amount, pfCupChoice);
     if (photoRequired && !photoData.pf) html += (html ? "<br>" : "") + "<strong>Falta la foto del comprobante:</strong> en Zelle es obligatoria para enviar esta propuesta.";
   }
   box.innerHTML = html; box.classList.toggle("hidden", !html);
@@ -3835,6 +4091,7 @@ function updateDirectPreview(){
   if (back) back.textContent = directReturn === "detail" ? "← Volver al detalle" : "← Volver al Tablero";
   if (!selectedUserId) {
     if (title) title.textContent = "Registrar movimiento directo";
+    document.getElementById("dfCupField").classList.add("hidden");
     box.classList.add("hidden");
     return;
   }
@@ -3842,7 +4099,11 @@ function updateDirectPreview(){
   if (title) title.textContent = typeLabel(document.getElementById("dfType").value) + (du ? " para " + du.name : "");
   var rawAmount = document.getElementById("dfAmount").value;
   var amount = rawAmount === "" ? NaN : parseFloat(rawAmount);
-  var html = previewHTML(selectedUserId, document.getElementById("dfType").value, document.getElementById("dfCurrency").value, amount);
+  /* Opción CUP: solo cuando el dueño le agrega Zelle a Anisley */
+  var dfCupApplies = isOwner() && cupChoiceApplies(selectedUserId, document.getElementById("dfType").value, document.getElementById("dfCurrency").value);
+  document.getElementById("dfCupField").classList.toggle("hidden", !dfCupApplies);
+  var dfCupChoice = dfCupApplies ? document.getElementById("dfCupChoice").value === "si" : null;
+  var html = previewHTML(selectedUserId, document.getElementById("dfType").value, document.getElementById("dfCurrency").value, amount, dfCupChoice);
   box.innerHTML = html; box.classList.toggle("hidden", !html);
 }
 function updateNewUserPreview(){
@@ -3993,19 +4254,37 @@ function renderPinSettings(){
   document.getElementById("btnRemovePin").classList.toggle("hidden", !has);
 }
 /* Entrada compartida por contraseña y PIN: siempre en el Tablero, con el
-   borrador recuperado si había un formulario a medias. */
+   borrador recuperado si había un formulario a medias. Única excepción:
+   si se llegó tocando la notificación de una propuesta, el destino
+   anotado (o el que entregue el puente del APK) se consume aquí y se
+   entra directo en Pendientes, con la propuesta resaltada. */
 function enterSession(acc){
   session = acc.id;
-  activeTab = "board"; /* al entrar, siempre en el Tablero */
+  var toPending = (queuedPendingDest() || destFromBridge()) === "pending";
+  activeTab = toPending ? "pending" : "board";
   boardScreen = null; /* en la lista; un borrador directo a medias se recupera abajo */
   proposeScreen = null;
   loginMode = null;
   notifBaselineDone = false;
-  if (supaConfigured()) { syncPull().then(function(){ render(true); }); }
+  if (toPending) clearPendingDest();
+  if (supaConfigured()) {
+    syncPull().then(function(ok){
+      render(true);
+      /* La propuesta que avisó puede bajar con esta sincronización:
+         se resalta en cuanto aparece, sin salir de Pendientes. */
+      if (ok && toPending && session && activeTab === "pending") highlightPendingProposal();
+    });
+  }
   render();
   var draftRestored = restoreFormDraft();
+  if (toPending) proposeScreen = null; /* la lista de propuestas, no una acción a medias */
   if (draftRestored) render();
-  window.scrollTo(0,0);
+  if (toPending) {
+    showTab("pending", true);
+    highlightPendingProposal();
+  } else {
+    window.scrollTo(0,0);
+  }
   toast("Hola, " + acc.name + (acc.role==="owner" ? ". Eres el dueño: tú apruebas los cambios." : ". Solo ves tu tablero y tus propuestas.")
     + (draftRestored ? " Recuperamos el formulario que estabas llenando: está como lo dejaste." : ""));
 }
@@ -4145,16 +4424,18 @@ document.getElementById("proposeForm").addEventListener("submit", function(e){
     document.getElementById("pfPhoto").scrollIntoView({behavior:"smooth", block:"center"});
     return;
   }
-  state.proposals.unshift({id:uid(), accountId:session, type:type, currency:cur, amount:amount, note:note, photo:photoData.pf, status:"pending", createdAt:nowISO(), decidedAt:null}); clearPhoto("pf");
+  var pfCup = cupChoiceApplies(session, type, cur) ? document.getElementById("pfCupChoice").value === "si" : null;
+  state.proposals.unshift({id:uid(), accountId:session, type:type, currency:cur, amount:amount, note:(pfCup === null ? note : withCupChoice(note, pfCup)), photo:photoData.pf, status:"pending", createdAt:nowISO(), decidedAt:null}); clearPhoto("pf");
   document.getElementById("pfAmount").value = ""; document.getElementById("pfNote").value = "";
+  document.getElementById("pfCupChoice").value = "si";
   saveFormDraft();
   proposeScreen = null;
   persist(); render();
   var mineBox = document.getElementById("myProposals");
   if (mineBox) mineBox.scrollIntoView({behavior:"smooth", block:"start"});
-  toast("Propuesta enviada: queda pendiente hasta que el dueño la apruebe. Tu saldo no cambió todavía.");
+  toast("Propuesta enviada: queda pendiente hasta que el dueño la apruebe. Tu saldo no cambió todavía." + (pfCup === false ? " Elegiste que no genere CUP." : (pfCup === true ? " Elegiste que sí genere CUP (×10)." : "")));
 });
-["pfType","pfCurrency","pfAmount","pfExtName","pfExtPhone","pfExtEmail"].forEach(function(id){
+["pfType","pfCurrency","pfAmount","pfExtName","pfExtPhone","pfExtEmail","pfCupChoice"].forEach(function(id){
   document.getElementById(id).addEventListener("input", updateProposePreview);
   document.getElementById(id).addEventListener("change", updateProposePreview);
 });
@@ -4192,7 +4473,7 @@ document.getElementById("transferForm").addEventListener("submit", function(e){
     toast("Transferencia enviada: queda pendiente hasta que el dueño la apruebe. Tu saldo no cambió todavía.");
   }
 });
-["dfType","dfCurrency","dfAmount"].forEach(function(id){
+["dfType","dfCurrency","dfAmount","dfCupChoice"].forEach(function(id){
   document.getElementById(id).addEventListener("input", updateDirectPreview);
   document.getElementById(id).addEventListener("change", updateDirectPreview);
 });
@@ -4209,11 +4490,13 @@ document.getElementById("directForm").addEventListener("submit", function(e){
   var note = document.getElementById("dfNote").value.trim();
   if (!(amount > 0) && !(type === "ajuste" && amount === 0)) { toast(type === "ajuste" ? "Escribe la cantidad del saldo fijo: puede ser 0, pero no negativa." : "Escribe una cantidad mayor que cero."); return; }
   var dfSent = isOwner() && photoSent.df && photoData.df;
-  var r = applyChange(selectedUserId, type, cur, amount, noteWithSent(note,"df"), photoData.df, true); clearPhoto("df");
+  var dfCup = cupChoiceApplies(selectedUserId, type, cur) ? document.getElementById("dfCupChoice").value === "si" : null;
+  var r = applyChange(selectedUserId, type, cur, amount, noteWithSent(dfCup === null ? note : withCupChoice(note, dfCup),"df"), photoData.df, true, dfCup); clearPhoto("df");
   document.getElementById("dfAmount").value = ""; document.getElementById("dfNote").value = "";
+  document.getElementById("dfCupChoice").value = "si";
   saveFormDraft();
   persist(); render(); document.getElementById("dfAmount").focus();
-  toast("Aplicado: " + typeLabel(type) + " de " + fmt(amount,cur) + ". Saldo ahora: " + fmt(r.next,cur) + (r.bonus ? " · + " + fmt(r.bonus,"CUP") + " a CUP por agregar Zelle ×10" : "") + ". Al usuario le llegará la notificación de tu cambio." + (dfSent ? " Foto con cuño ENVIADO." : ""));
+  toast("Aplicado: " + typeLabel(type) + " de " + fmt(amount,cur) + ". Saldo ahora: " + fmt(r.next,cur) + (r.bonus ? " · + " + fmt(r.bonus,"CUP") + " a CUP por agregar Zelle ×10" : (r.cupSkipped ? " · Sin CUP, como elegiste para Anisley" : "")) + ". Al usuario le llegará la notificación de tu cambio." + (dfSent ? " Foto con cuño ENVIADO." : ""));
 });
 document.getElementById("newUserForm").addEventListener("submit", function(e){
   e.preventDefault();
@@ -4688,8 +4971,8 @@ document.getElementById("pfType").addEventListener("change", syncProposeButtons)
    la web le pide por el puente AndroidNotify.setPollIntervalSeconds(60)
    que revise cada minuto (servicio en primer plano, con su notificación
    permanente); en APK viejos sin ese método no pasa nada y sigue como antes. */
-var APP_VERSION = "2026.12.24-1";
-var APK_VERSION = 42;
+var APP_VERSION = "2026.12.25-1";
+var APK_VERSION = 44;
 var notifBaselineDone = false;
 var notifKnownIds = {};
 var bridgePollKey = "";
@@ -4707,7 +4990,7 @@ function buildNotifications(){
          la propuesta. Va en el título y en el cuerpo, así se ve igual en la
          campana, en el aviso del teléfono y en el aviso instantáneo que
          genera la app. Sin nombre en la nota, se usa el nombre de la cuenta. */
-      var noteName = extN ? extN.name : cleanNote(p.note);
+      var noteName = extN ? extN.name : stripCupChoice(cleanNote(p.note)); /* la decisión CUP no es el nombre de quien envía */
       var senderName = noteName || whoName;
       var titleName = senderName.length > 60 ? senderName.slice(0,57) + "…" : senderName;
       var what = p.type==="transferencia"
@@ -4784,7 +5067,7 @@ function saveNotifShown(ids){
    aquí basta con no añadir un tercer anuncio. En navegador, sin puente,
    el aviso sí se muestra como antes. Los avisos que el APK no anuncia
    (versión nueva, prueba al activar) siguen yendo por el puente. */
-function phoneNotify(title, body, yaAnunciado){
+function phoneNotify(title, body, yaAnunciado, goto){
   var enApk = !!(window.AndroidNotify && typeof AndroidNotify.show === "function");
   if (!(yaAnunciado && enApk)) {
     try { if (navigator.vibrate) navigator.vibrate([120,60,120]); } catch(e){}
@@ -4798,7 +5081,17 @@ function phoneNotify(title, body, yaAnunciado){
     return;
   }
   if ("Notification" in window && Notification.permission === "granted") {
-    try { new Notification(title, {body:body}); } catch(e){}
+    try {
+      var aviso = new Notification(title, {body:body});
+      /* Tocar el aviso del navegador también lleva directo a su destino:
+         una propuesta abre en Pendientes, igual que en el APK. */
+      aviso.onclick = function(){
+        try { window.focus(); } catch(e){}
+        try { aviso.close(); } catch(e){}
+        if (goto === "pending") openPendingFromNotification();
+        else if (goto && session) showTab(goto);
+      };
+    } catch(e){}
   }
 }
 function renderNotifications(announce){
@@ -4883,7 +5176,7 @@ function renderNotifications(announce){
       toast(n.icon + " " + n.title + ": " + n.body);
       /* Ya anunciado por el APK (instantáneo o revisión): no repetirlo
          por el puente o llega doble. En navegador sí avisa. */
-      phoneNotify(n.title, n.body, true);
+      phoneNotify(n.title, n.body, true, n.goto);
     });
   }
   list.forEach(function(n){ notifKnownIds[n.id] = 1; });
